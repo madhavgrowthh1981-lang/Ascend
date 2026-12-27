@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ascend habit tracker</title>
 <meta name="claude:search" content="A dark, minimalist habit tracker app. Add habits, check them off daily, build streaks, earn XP, titles and achievements, and review a calendar, heatmap and charts.">
@@ -116,7 +116,7 @@ let armed='';const sure=id=>{if(armed==id)return!(armed='');armed=id;toast('Sele
 function load(txt){try{const d=JSON.parse(txt);if(!Array.isArray(d.habits)||typeof d.log!='object'||!d.habits.every(h=>/^\w+$/.test(h.id)&&typeof h.name=='string'&&Array.isArray(h.days)&&/^\d{4}-\d\d-\d\d$/.test(h.created)))throw 0;S={...blank(),...d};check(true);save();render();toast('Backup restored')}catch(e){toast('That isn’t a valid Ascend backup. Paste the whole exported text.')}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,v,k}=b.dataset,h=S.habits.find(h=>h.id==v);
 if(a=='tog')return toggle(v,k);if(a=='edit')return form(h);if(a=='close')return $('#dlg').close();
-if(a=='export'){$('#io').value=JSON.stringify(S);$('#io').select();navigator.clipboard?.writeText($('#io').value).then(()=>toast('Backup copied. Save it somewhere safe.'),()=>toast('Copy the selected text to save it.'));return}
+if(a=='export'){sealBackup(JSON.stringify(S)).then(t=>{if(!t)return;$('#io').value=t;$('#io').select();navigator.clipboard?.writeText(t).then(()=>toast('Encrypted backup copied. Save it somewhere safe.'),()=>toast('Copy the selected text to save it.'))});return}
 if(a=='import'){if($('#io').value&&sure('imp'))load($('#io').value);return}
 if(a=='notify'){try{Notification.requestPermission().then(p=>toast(p=='granted'?'Reminders on':'Notifications are blocked here. In-app alerts will still show.'))}catch(e){toast('In-app alerts will show at reminder times.')}return}
 if(a=='go')page=v;if(a=='day'){sel=v;month=v.slice(0,7);page='Calendar'}if(a=='hist'){hid=v;page='Calendar'}
@@ -253,8 +253,8 @@ if(n=='edit')edit=!edit;if(n=='up'||n=='down')return move(v,layout().order.index
 if(n=='hide'){const d=layout();d.off=d.off.includes(v)?d.off.filter(k=>k!=v):[...d.off,v];save()}
 if(n=='snd')return sound(v);if(n=='zen'){zen=!zen;document.body.classList.toggle('zen',zen)}
 if(n=='ask'){const q=val('cq')||'What should I focus on this week?';busy=true;answer='';render();try{const r=await ai('You are a concise, honest productivity coach. Use only this data, say when it is too thin, give at most 3 concrete actions, plain text, under 150 words. Data: '+facts()+'\nQuestion: '+q,{cache:false});answer=r.text}catch(x){answer='The coach couldn’t answer'+(x?.code=='rate_limited'?' because of a usage limit. Try later.':'. Try again.')}busy=false;if(page!='Coach')return}
-if(n=='up2'){try{const d=JSON.parse(JSON.stringify(S));delete d.os?.pic;await cloud.set({json:JSON.stringify(d),at:new Date().toLocaleString()});cloudAt='Backed up just now.';toast('Backup saved')}catch(x){return toast('Backup failed. Your local data is unchanged.')}}
-if(n=='down2'){try{const s=await cloud.get();if(!s.exists)return toast('No backup found yet.');if(!sure('cloud'))return toast('Backup from '+s.data().at+'. Restore replaces this device’s data.');const pic=o().pic;load(s.data().json);if(pic){o().pic=pic;save()}}catch(x){return toast('Couldn’t reach your backup.')}}
+if(n=='up2'){try{const d=JSON.parse(JSON.stringify(S));delete d.os?.pic;await cloud.set({json:await sealBackup(JSON.stringify(d))||(()=>{throw 0})(),at:new Date().toLocaleString()});cloudAt='Backed up just now.';toast('Backup saved')}catch(x){return toast('Backup failed. Your local data is unchanged.')}}
+if(n=='down2'){try{const s=await cloud.get();if(!s.exists)return toast('No backup found yet.');if(!sure('cloud'))return toast('Backup from '+s.data().at+'. Restore replaces this device’s data.');const pic=o().pic;if(await load(s.data().json)&&pic){o().pic=pic;save()}}catch(x){return toast('Couldn’t reach your backup.')}}
 render()});
 $('#dlg').addEventListener('close',e=>{if(!e.target.open)e.target.innerHTML=''});
 const nav0=render;render=()=>{if(page!='Focus'&&zen){zen=false;document.body.classList.remove('zen')}SC.clear();nav0()};
@@ -388,36 +388,199 @@ render();
 })();
 </script>
 <style>#lock{background:var(--bg);color:var(--text);border:0;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh;margin:0;text-align:center}#lock[open]{display:grid;place-content:center;gap:12px;justify-items:center}#lock input{width:200px;text-align:center;font-size:22px;letter-spacing:.3em}</style>
-<dialog id="lock" aria-label="Ascend is locked"><svg width="72" height="72" aria-hidden="true"><use href="#logo"/></svg><h2>Enter your PIN</h2><input id="lk_in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN"><button class="p" data-lk="open">Unlock</button><p class="m" id="lk_msg" role="alert"></p><button data-lk="forgot" style="border:0">Forgot PIN?</button></dialog>
+<dialog id="lock" aria-label="Ascend is locked"><svg width="72" height="72" aria-hidden="true"><use href="#logo"/></svg><h2>Enter your PIN</h2><input id="lk_in" type="password" maxlength="64" autocomplete="off" aria-label="PIN"><button class="p" data-lk="open">Unlock</button><p class="m" id="lk_msg" role="alert"></p><button data-lk="forgot" style="border:0">Forgot PIN?</button></dialog>
 <script>
 (()=>{
 /* Android needs notifications sent through the service worker */
 const N=window.Notification;
 if(N&&navigator.serviceWorker){const W=function(title){navigator.serviceWorker.ready.then(r=>r.showNotification(title,{icon:'icon-192.png',badge:'icon-192.png'})).catch(()=>{})};Object.defineProperty(W,'permission',{get:()=>N.permission});W.requestPermission=()=>N.requestPermission();window.Notification=W}
-const KEY='ascend-lock',box=$('#lock');let locked=false,hidden=0,fails=0,wait=0;
+const KEY='ascend-lock',box=$('#lock');let locked=false,hidden=0,fails=0,wait=+localStorage.getItem('ascend-wait')||0,key=null,salt='',queue=Promise.resolve();
 const conf=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
-const hash=async(pin,salt)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256))))};
+const b64=u=>{let t='';u.forEach(c=>t+=String.fromCharCode(c));return btoa(t)},bin=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),enc=t=>new TextEncoder().encode(t);
+const derive=async(pin,sl,iterations,use)=>{const k=await crypto.subtle.importKey('raw',enc(pin),'PBKDF2',false,['deriveBits','deriveKey']);const par={name:'PBKDF2',salt:enc(sl),iterations,hash:'SHA-256'};return use?crypto.subtle.deriveKey(par,k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']):b64(new Uint8Array(await crypto.subtle.deriveBits(par,k,256)))};
+const seal=async(k,sl,text)=>{const iv=crypto.getRandomValues(new Uint8Array(12)),d=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,enc(text)));localStorage.setItem(KEY,JSON.stringify({v:2,salt:sl,iv:b64(iv),data:b64(d)}))};
+const unseal=async(k,c)=>new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(c.iv)},k,bin(c.data)));
+const plainSave=save;save=()=>{if(locked)return;if(!key){if(conf()?.v!=2)plainSave();return}const text=JSON.stringify(S),k=key,sl=salt;queue=queue.then(()=>k==key?seal(k,sl,text):0).catch(()=>toast('Couldn’t save. Export a backup now.'))};
+const dropPlain=()=>{localStorage.removeItem('ember');localStorage.removeItem('ember_bad')};
+const protect=async pin=>{const sl=b64(crypto.getRandomValues(new Uint8Array(16))),k=await derive(pin,sl,600000,1),text=JSON.stringify(S);await queue;await seal(k,sl,text);if(await unseal(k,conf())!=text)throw 0;key=k;salt=sl;dropPlain();save()};
+const relock=async()=>{await queue;location.reload()};
+window.checkPin=async pin=>{const c=conf();if(!c||Date.now()<wait)return false;try{await unseal(await derive(pin,c.salt,600000,1),c);fails=0;return true}catch(e){if(++fails>=5){fails=0;wait=Date.now()+3e4;localStorage.setItem('ascend-wait',wait)}return false}};
+let act=Date.now();['pointerdown','keydown','scroll'].forEach(n=>document.addEventListener(n,()=>act=Date.now(),true));
+setInterval(()=>{const m=o().idle??5;if(!locked&&key&&m&&!o().run&&!o().life?.timer&&Date.now()-act>m*6e4){lock();relock()}},10000);
 const lock=()=>{if(!conf())return;locked=true;document.querySelectorAll('dialog[open]').forEach(d=>d!=box&&d.close());$('#lk_in').value='';$('#lk_msg').textContent='';if(!box.open)box.showModal()};
 box.addEventListener('cancel',e=>e.preventDefault());box.addEventListener('close',()=>{if(locked)box.showModal()});
-const unlock=async()=>{const c=conf();if(Date.now()<wait)return $('#lk_msg').textContent='Too many tries. Wait 30 seconds.';
-if(c&&await hash($('#lk_in').value,c.salt)!=c.hash){$('#lk_in').value='';if(++fails>=5){fails=0;wait=Date.now()+3e4}return $('#lk_msg').textContent='Wrong PIN'}locked=false;fails=0;box.close()};
+const unlock=async()=>{const c=conf(),pin=$('#lk_in').value;if(Date.now()<wait)return $('#lk_msg').textContent='Too many tries. Wait 30 seconds.';
+const bad=()=>{$('#lk_in').value='';if(++fails>=5){fails=0;wait=Date.now()+3e4;localStorage.setItem('ascend-wait',wait)}$('#lk_msg').textContent='Wrong PIN'};
+try{if(c?.v==2){const k=await derive(pin,c.salt,600000,1);let text;try{text=await unseal(k,c)}catch(e){return bad()}S={...blank(),...JSON.parse(text)};key=k;salt=c.salt;dropPlain()}
+else if(c){if(await derive(pin,c.salt,100000)!=c.hash)return bad();await protect(pin);if(pin.length<6)toast('Set a longer PIN in Settings for stronger protection.')}}catch(e){return $('#lk_msg').textContent='Couldn’t open the data. Nothing was deleted.'}
+locked=false;fails=0;box.close();render()};
 document.addEventListener('keydown',e=>{if(!locked)return;if(e.key=='Enter'){e.preventDefault();unlock()}if(e.ctrlKey||e.metaKey)e.stopImmediatePropagation()},true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=Date.now();else if(hidden&&Date.now()-hidden>30000)lock()});
-const base=pages.Settings;pages.Settings=()=>base()+grid(card('Privacy locker',`<p class="m">${conf()?'PIN lock is on. Ascend locks when opened, or after 30 seconds away.':'Lock Ascend with a 4–8 digit PIN.'} It stops casual snooping. It doesn’t encrypt stored data or backups.</p><input id="lk_a" type="password" inputmode="numeric" maxlength="8" placeholder="${conf()?'Current PIN':'New PIN'}"><p><input id="lk_b" type="password" inputmode="numeric" maxlength="8" placeholder="${conf()?'New PIN (to change)':'Repeat PIN'}"></p><div class="row">${conf()?'<button class="p" data-lk="change">Change PIN</button><button data-lk="off">Turn off</button><button data-lk="now">Lock now</button>':'<button class="p" data-lk="set">Turn on lock</button>'}</div>`)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=Date.now();else if(!locked&&key&&hidden&&Date.now()-hidden>(o().lockAfter??30)*1000){lock();relock()}});
+const base=pages.Settings;pages.Settings=()=>base()+grid(card('Privacy locker',`<p class="m">${conf()?'PIN lock is on. Ascend locks when opened, or after 30 seconds away.':'Lock Ascend with a PIN of 6 or more characters.'} Stored data is encrypted with your PIN. A longer PIN with letters is much harder to guess. Exports and cloud backups are encrypted with a backup password you choose. Reminders start after you unlock.</p><input id="lk_a" type="password" maxlength="64" placeholder="${conf()?'Current PIN':'New PIN'}"><p><input id="lk_b" type="password" maxlength="64" placeholder="${conf()?'New PIN (to change)':'Repeat PIN'}"></p><div class="row">${conf()?'<button class="p" data-lk="change">Change PIN</button><button data-lk="off">Turn off</button><button data-lk="now">Lock now</button>':'<button class="p" data-lk="set">Turn on lock</button>'}</div>`)
 +card('Notifications',`<p><button data-lk="allow">Allow notifications</button> <button data-lk="test">Send test</button></p><label>Daily check-in reminder<input type="time" id="lk_daily" value="${esc(o().daily||'')}"></label><p class="m">Habit reminder times also notify. These work only while Ascend is running. For a sure reminder when it’s closed, set a phone alarm too.</p>`));
-const save_=async pin=>{const salt=uid()+Math.random();localStorage.setItem(KEY,JSON.stringify({salt,hash:await hash(pin,salt)}))};
 const ping=t=>{toast(t);try{if(Notification.permission=='granted')new Notification(t)}catch(e){}};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-lk]');if(!b)return;const a=b.dataset.lk;
-if(a=='open')return unlock();if(a=='now')return lock();
+if(a=='open')return unlock();if(a=='now'){lock();return relock()}
 if(a=='forgot'){if($('#lk_msg').dataset.sure){localStorage.removeItem('ember');localStorage.removeItem(KEY);return location.reload()}$('#lk_msg').dataset.sure=1;return $('#lk_msg').textContent='This erases all Ascend data on this phone. Tap Forgot PIN again to confirm. You can then restore a backup.'}
 if(a=='allow'){try{const p=await Notification.requestPermission();toast(p=='granted'?'Notifications allowed':'Blocked. Allow them in phone settings.')}catch(e){toast('Notifications aren’t available here.')}return}
 if(a=='test'){if(window.Notification?.permission!='granted')return toast('Allow notifications first.');return ping('Ascend test notification')}
-try{const x=$('#lk_a').value,y=$('#lk_b').value,ok=p=>/^\d{4,8}$/.test(p),c=conf();
-if(a=='set'){if(!ok(x)||x!=y)return toast('Enter the same 4–8 digits twice.');await save_(x);toast('Lock is on. Remember your PIN.')}
-else{if(await hash(x,c.salt)!=c.hash)return toast('Current PIN is wrong.');if(a=='off'){localStorage.removeItem(KEY);toast('Lock turned off')}else{if(!ok(y))return toast('New PIN must be 4–8 digits.');await save_(y);toast('PIN changed')}}render()}catch(e){toast('The lock couldn’t be saved in this browser.')}});
+try{const x=$('#lk_a').value,y=$('#lk_b').value,ok=p=>p.length>=6,c=conf();
+if(a=='set'){if(!ok(x)||x!=y)return toast('Enter the same PIN twice, at least 6 characters.');await protect(x);toast('Lock is on and data is encrypted. Remember your PIN.')}
+else{if(await derive(x,c.salt,600000,1).then(k=>unseal(k,c)).then(()=>1,()=>0)!=1)return toast('Current PIN is wrong.');
+if(a=='off'){await queue;key=null;localStorage.setItem('ember',JSON.stringify(S));localStorage.removeItem(KEY);toast('Lock turned off')}else{if(!ok(y))return toast('New PIN needs at least 6 characters.');await protect(y);toast('PIN changed')}}render()}catch(e){toast('The lock couldn’t be changed. Your data is unchanged.')}});
+/* imported and restored backups can never carry markup */
+const clean=v=>typeof v=='string'?v.replace(/[<>"'`]/g,c=>({'<':'‹','>':'›','"':'”',"'":'’','`':'‘'}[c])):Array.isArray(v)?v.map(clean):v&&typeof v=='object'?Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__').map(([k,x])=>[clean(k),clean(x)])):v;
+const rawLoad=load;load=t=>{let d;try{d=clean(JSON.parse(t))}catch(e){return rawLoad(t)}rawLoad(JSON.stringify(d))};
+window.addEventListener('storage',e=>{if(e.key==KEY&&(!key||conf()?.salt!=salt))location.reload()});
 document.addEventListener('change',e=>{if(e.target.id=='lk_daily'){o().daily=e.target.value;save();toast('Reminder saved')}});
 let sent='';setInterval(()=>{const t=today();if(o().daily&&sent!=t&&new Date().toTimeString().slice(0,5)==o().daily){sent=t;ping('Time for your daily check-in')}},20000);
 lock();
+})();
+</script>
+<script>
+(()=>{
+const b64=u=>{let t='';u.forEach(c=>t+=String.fromCharCode(c));return btoa(t)},bin=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+const keyFor=async(pw,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+const askPass=create=>new Promise(done=>{const d=$('#dlg');let out=null;d.innerHTML=`<h2>${create?'Set a backup password':'Enter backup password'}</h2><p class="m">${create?'You need it to restore. It can’t be recovered if forgotten.':'The password used when this backup was made.'}</p><input id="bp1" type="password" placeholder="Password" aria-label="Backup password">${create?'<p><input id="bp2" type="password" placeholder="Repeat password" aria-label="Repeat password"></p>':''}<p class="row"><button class="p" id="bpok">Continue</button><button data-a="close">Cancel</button></p>`;
+$('#bpok').onclick=()=>{const v=$('#bp1').value;if(create&&(v.length<6||v!=$('#bp2').value))return toast('Enter the same password twice, at least 6 characters.');out=v;d.close()};d.addEventListener('close',()=>{d.innerHTML='';done(out)},{once:true});d.showModal()});
+window.sealBackup=async text=>{const pw=await askPass(true);if(!pw)return null;try{const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),d=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFor(pw,salt),new TextEncoder().encode(text));return JSON.stringify({ascendBackup:1,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(d))})}catch(e){toast('Couldn’t encrypt the backup.');return null}};
+const prev=load;load=async t=>{let c=null;try{c=JSON.parse(t)}catch(e){}
+if(c?.ascendBackup){const pw=await askPass(false);if(!pw)return false;try{t=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bin(c.iv)},await keyFor(pw,bin(c.salt)),bin(c.data)))}catch(e){toast('Wrong password or damaged backup. Nothing changed.');return false}}
+const before=S;prev(t);return S!==before};
+})();
+</script>
+<style>#qc{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:4;width:52px;height:52px;border-radius:50%;font-size:26px;padding:0}@media(min-width:800px){#qc{bottom:66px}}</style>
+<button id="qc" class="p" data-z="new" data-t="capture" aria-label="Quick capture">+</button>
+<script>
+(()=>{
+const L=k=>{const s=o();if(!Array.isArray(s[k]))s[k]=[];return s[k]};
+const K=['Note','Idea','Resource'],SL=['Morning','Afternoon','Evening','Custom'];
+const F={capture:[['kind','Save as',['Note','Idea','Task','Reminder']],['title','What’s on your mind?'],['time','Reminder time (reminders only)','time']],
+vault:[['kind','Type',K],['title','Title'],['text','Details or link','area'],['folder','Folder'],['tags','Tags, comma separated']],
+rem:[['title','Remind me to'],['date','Date','date'],['time','Time','time'],['repeat','Repeat',['Once','Daily','Weekly']]],
+routine:[['title','Routine name'],['slot','Time of day',SL],['steps','Steps, one per line','area']],
+skill:[['title','Skill'],['folder','Category'],['steps','Milestones, one per line','area']],
+chal:[['title','Challenge'],['days','Length in days','number'],['start','Start date','date']]};
+const coll={vault:'vault',rem:'rem',routine:'routine',skill:'skill',chal:'chal'};
+function open(t,id){const x={date:today(),start:today(),days:7,...(id?L(t).find(e=>e.id==id):{})};if(x.steps)x.steps=x.steps.map(s=>s.t).join('\n');
+$('#dlg').innerHTML=`<h2>${t=='capture'?'Quick capture':id?'Edit':'Add'}</h2>${F[t].map(([k,l,ty])=>`<label style="display:block;margin:8px 0">${l}${Array.isArray(ty)?`<select id="z_${k}">${ty.map(a=>`<option ${a==x[k]?'selected':''}>${a}</option>`).join('')}</select>`:ty=='area'?`<textarea id="z_${k}">${esc(x[k])}</textarea>`:`<input id="z_${k}" type="${ty||'text'}" value="${esc(x[k])}">`}</label>`).join('')}<div class="row"><button class="p" data-z="save" data-t="${t}" data-v="${esc(id||'')}">Save</button><button data-a="close">Cancel</button></div>`;$('#dlg').showModal()}
+function store(t,id){const e=Object.fromEntries(F[t].map(([k])=>[k,$('#z_'+k).value.trim()]));if(!e.title)return toast('Add a title first.');
+if(t=='capture'){if(e.kind=='Task')o().tasks.push({id:uid(),t:e.title,pr:2,due:today(),from:'',to:''});else if(e.kind=='Reminder'){if(!e.time)return toast('Pick a reminder time.');L('rem').push({id:uid(),title:e.title,date:today(),time:e.time,repeat:'Once'})}else L('vault').push({id:uid(),kind:e.kind,title:e.title,text:'',folder:'Inbox',tags:''})}
+else{if(t=='rem'&&(!e.date||!e.time))return toast('Pick a date and time.');if(t=='chal'){e.days=Number(e.days);if(!(e.days>=1&&e.days<=365&&Number.isInteger(e.days))||!e.start)return toast('Choose a start date and 1 to 365 days.')}
+const l=L(t),old=l.find(x=>x.id==id);if(l.some(x=>x.id!=id&&x.title.toLowerCase()==e.title.toLowerCase()&&(t!='rem'||x.time==e.time&&x.date==e.date)))return toast('That already exists.');
+if('steps'in e){e.steps=e.steps.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>(old?.steps||[]).find(p=>p.t==s)||{id:uid(),t:s});if(!e.steps.length)return toast('Add at least one step.')}
+old?Object.assign(old,e):l.push({id:uid(),...e,checks:{}})}
+$('#dlg').close();toast('Saved');save();render()}
+const b=(n,z,t,v,extra='')=>`<button data-z="${z}" data-t="${t}" data-v="${esc(v)}" ${extra}>${n}</button>`;
+const acts=(t,id)=>b('✎','edit',t,id,'aria-label="Edit"')+b('✕','del',t,id,'aria-label="Delete"');
+const tick=(on,t,v,label)=>b('✓','tick',t,v,`class="ck ${on?'on':''}" aria-label="${esc(label)}" aria-pressed="${!!on}"`);
+const head=(title,t)=>`<div class="row"><h1>${title}</h1>${b('Add','new',t,'','class="p"')}</div>`;
+const stepRows=(t,x,key,move)=>x.steps.map((s,i)=>item((move&&i?b('↑','up',t,x.id+':'+i,'aria-label="Move up" style="margin-right:8px"'):'')+esc(s.t),tick((x.checks||={})[key]?.includes(s.id),t,x.id+':'+s.id+':'+key,s.t))).join('');
+pages.Routines=()=>head('Routines','routine')+grid(SL.flatMap(sl=>L('routine').filter(x=>x.slot==sl)).map(x=>{const n=x.steps.filter(s=>x.checks?.[today()]?.includes(s.id)).length;return card(esc(x.title),`<p class="m">${esc(x.slot)}, ${n} of ${x.steps.length} today</p>${bar(n/x.steps.length*100)}${stepRows('routine',x,today(),1)}<p class="row">${acts('routine',x.id)}</p>`)}).join('')||card('',none('Build a morning or evening routine.')));
+pages.Skills=()=>head('Skill tree','skill')+([...new Set(L('skill').map(x=>x.folder||'General'))].map(f=>`<h2 style="margin-top:18px">${esc(f)}</h2>`+grid(L('skill').filter(x=>(x.folder||'General')==f).map(x=>{const n=x.steps.filter(s=>x.checks?.all?.includes(s.id)).length;return card((n==x.steps.length?'🏅 ':'🌱 ')+esc(x.title),`<p class="m">${n} of ${x.steps.length} milestones</p>${bar(n/x.steps.length*100)}<div style="border-left:2px solid var(--ac);padding-left:12px;margin-top:8px">${stepRows('skill',x,'all')}</div><p class="row">${acts('skill',x.id)}</p>`)}).join(''))).join('')||card('',none('Add a skill and break it into milestones.')));
+const cDone=x=>Object.keys(x.checks||{}).filter(k=>x.checks[k]&&k>=x.start&&k<add(x.start,x.days)).length;
+pages.Challenges=()=>{const t=today(),row=x=>{const n=cDone(x),end=add(x.start,x.days-1),live=t>=x.start&&t<=end;return card(esc(x.title),`<p class="m">${n} of ${Number(x.days)} days. ${n==x.days?'Completed 🏆':t<x.start?'Starts '+esc(x.start):live?'Ends '+end:'Ended '+end}</p>${bar(n/x.days*100)}<div class="row">${live?item('Done today',tick(x.checks?.[t],'chal',x.id,'Done today')):''}${acts('chal',x.id)}</div>`)},a=L('chal'),past=x=>add(x.start,x.days-1)<t||cDone(x)==x.days;
+return head('Challenges','chal')+grid(a.filter(x=>!past(x)).map(row).join('')||card('',none('No active challenge. Try 7 or 30 days.')))+(a.some(past)?'<h2>History</h2>'+grid(a.filter(past).map(row).join('')):'')};
+let vq='';const vlist=()=>L('vault').filter(x=>[x.title,x.text,x.folder,x.tags].join(' ').toLowerCase().includes(vq.toLowerCase())).sort((a,b)=>(a.folder||'').localeCompare(b.folder||'')).map(x=>card(esc(x.title),`<p class="m">${esc(x.kind)} in ${esc(x.folder||'Inbox')}${x.tags?' · '+esc(x.tags):''}</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.text)}</p>${acts('vault',x.id)}`)).join('')||card('',none('Nothing here yet.'));
+pages.Vault=()=>head('Knowledge vault','vault')+`<input id="vq" placeholder="Search title, folder or tag" value="${esc(vq)}"><div class="g" id="vl">${vlist()}</div>`;
+pages.Reminders=()=>head('Reminders','rem')+card('',L('rem').map(x=>item(`${esc(x.title)}<p class="m">${esc(x.repeat)}, ${esc(x.date)} at ${esc(x.time)}</p>`,acts('rem',x.id))).join('')||none('No reminders yet.'))+card('Settings',`<button data-lk="allow">Allow notifications</button><p class="m">Reminders work only while Ascend is running and unlocked. A missed one shows when you next open it that day. Use a phone alarm for anything important.</p>`);
+const score=k=>{const h=dayStat(k),done=o().tasks.filter(t=>t.done==k).length,pend=o().tasks.filter(t=>!t.done&&t.due==k).length,f=sum(o().focus.filter(s=>s.d==k)),g=(o().gdays||{})[k],p=[];
+if(h.t)p.push(['Habits',h.d/h.t*100,50]);if(done+pend)p.push(['Tasks',done/(done+pend)*100,25]);if(!h.t&&!done&&!pend&&!f&&!g)return null;p.push(['Focus (60 min = full)',Math.min(100,f/.6),25]);
+return{s:Math.min(100,Math.round(p.reduce((n,[,v,w])=>n+v*w,0)/p.reduce((n,x)=>n+x[2],0))+(g?10:0)),p,g}};
+const mean=(a,n)=>{const v=[];for(let i=0;i<n;i++){const r=score(add(a,i));if(r&&add(a,i)<=today())v.push(r.s)}return v.length?Math.round(v.reduce((a,b)=>a+b)/v.length):null};
+pages['Life Score']=()=>{const t=today(),w=weekStart(t),r=score(t),now=mean(w,7),prev=mean(add(w,-7),7),h=rate(w,t),parts={};for(let i=0;i<7;i++)score(add(w,i))?.p.forEach(([n,v])=>(parts[n]||=[]).push(v));
+const low=Object.entries(parts).map(([n,a])=>[n,a.reduce((x,y)=>x+y)/a.length]).sort((a,b)=>a[1]-b[1])[0];
+const tips={Habits:'Pick your easiest missed habit and do it first tomorrow.',Tasks:'Plan fewer tasks and finish the top one early.','Focus (60 min = full)':'Book one 25-minute focus session.'};
+return`<h1>Life Score</h1><div class="g">${stat(r?r.s:'–','Today')}${stat(now??'–','This week')}${stat(mean(t.slice(0,8)+'01',+t.slice(8))??'–','This month')}</div>`+grid(card('How today is calculated',r?r.p.map(([n,v,w])=>item(n,`<span class="m">${Math.round(v)}%, weight ${w}</span>`)).join('')+(r.g?item('Goal step done','<span class="m">+10</span>'):''):none('Log a habit, task or focus session to get a score.'))
++card('Weekly review',`<p>Habits: ${h.d} of ${h.t}</p><p>Tasks finished: ${o().tasks.filter(x=>x.done>=w).length}</p><p>Goal steps: ${Object.entries(o().gdays||{}).filter(([k])=>k>=w).reduce((n,[,v])=>n+v,0)}</p><p>Focus: ${sum(o().focus.filter(s=>s.d>=w))} min</p><p class="m">${now!=null&&prev!=null?`Score ${now} vs ${prev} last week.`:'No trend until there are two weeks of data.'}</p>${low&&low[1]<80?`<p><b>Improve:</b> ${low[0].split(' ')[0]}. ${tips[low[0]]}</p>`:''}<p class="m">The score reflects only what you logged. It says nothing about your worth.</p>`))};
+let sq='';const results=()=>{const q=sq.toLowerCase().trim();if(q.length<2)return none('Type at least 2 characters.');const a=[];const put=(pg,text)=>String(text).toLowerCase().includes(q)&&a.length<50&&a.push([pg,String(text)]);
+S.habits.forEach(h=>put('My Habits',h.name+' '+(h.desc||'')));Object.entries(S.notes).forEach(([k,v])=>put('Calendar',k+': '+v));Object.entries(o().jlock&&!window.jopen?{}:o().journal).forEach(([k,v])=>put('Journal',k+': '+v.t));o().tasks.forEach(x=>put('Planner',x.t));o().goals.forEach(g=>put('Goals',g.name+' '+g.ms.map(m=>m.t).join(', ')));(o().yearly||[]).forEach(g=>put('Year Goals',g.t));
+[['vault','Vault'],['rem','Reminders'],['routine','Routines'],['skill','Skills'],['chal','Challenges']].forEach(([k,p])=>L(k).forEach(x=>put(p,[x.title,x.text,x.tags,...(x.steps||[]).map(s=>s.t)].filter(Boolean).join(' · '))));(o().life?.books||[]).forEach(x=>put('Reading',x.title+' '+x.author));ACH.filter(x=>S.ach[x[0]]).forEach(x=>put('Records',x[2]));
+return a.map(([p,x])=>`<button data-a="go" data-v="${p}" style="display:block;width:100%;text-align:left;margin-top:6px"><b>${p}</b><br><span class="m">${esc(x.slice(0,120))}</span></button>`).join('')||none('No matches.')};
+pages.Search=()=>`<h1>Search</h1><input id="sq" placeholder="Search everything" value="${esc(sq)}"><div id="sr">${results()}</div>`;
+const foc=pages.Focus;pages.Focus=()=>{const d=L('distract');return foc()+card('Distractions',`<button data-z="distract">I got distracted</button><p>Today: ${d.filter(x=>x==today()).length}. Last 7 days: ${d.filter(x=>x>add(today(),-7)).length}.</p>`)};
+const set=pages.Settings;pages.Settings=()=>set()+card('Themes',`<div class="row">${[['Purple','#8b6cf0'],['Blue','#4f8ff7'],['Red','#e5565b']].map(([n,c])=>b(n,'accent','',c)).join('')}${b((o().amoled?'✓ ':'')+'AMOLED black','amoled','','')}</div><label>Custom accent <input type="color" id="acc" value="${esc(S.accent)}" style="width:60px;height:40px"></label>`);
+const rr=render;render=()=>{rr();const s=document.documentElement.style,on=o().amoled&&S.theme=='dark';for(const[k,v]of[['--bg','#000'],['--card','#09090b'],['--line','#1c1c22']])on?s.setProperty(k,v):s.removeProperty(k)};
+Object.assign(IC,{'Life Score':'◉',Search:'⌕',Routines:'↻',Reminders:'⏰',Skills:'🌳',Challenges:'🏁',Vault:'🗄'});
+document.addEventListener('click',e=>{const g=e.target.closest('[data-o=ms],[data-y=tog]');if(g){const was=g.textContent.includes('✅')||g.classList.contains('on');const d=o().gdays||={},t=today();d[t]=Math.max(0,(d[t]||0)+(was?-1:1));if(!d[t])delete d[t]}},true);
+document.addEventListener('click',e=>{const el=e.target.closest('[data-z]');if(!el)return;const{z,t,v=''}=el.dataset;
+if(z=='new')return open(t);if(z=='edit')return open(t,v);if(z=='save')return store(t,v);
+const[id,part,key]=v.split(':'),x=coll[t]&&L(t).find(x=>x.id==id);
+if(z=='del'){if(!sure(v))return;o()[t]=L(t).filter(x=>x.id!=id)}
+if(z=='up'){const i=+part;[x.steps[i-1],x.steps[i]]=[x.steps[i],x.steps[i-1]]}
+if(z=='tick'){x.checks||={};if(t=='chal'){const d=today();x.checks[d]?delete x.checks[d]:x.checks[d]=1;if(x.checks[d]&&cDone(x)==x.days){boom();toast('🏆 Challenge complete: '+x.title)}}else{const a=x.checks[key]||=[],i=a.indexOf(part);i<0?a.push(part):a.splice(i,1);if(i<0&&x.steps.every(s=>a.includes(s.id))){boom();toast((t=='skill'?'🏅 Skill mastered: ':'✨ Routine complete: ')+x.title)}}}
+if(z=='distract')L('distract').push(today());if(z=='accent')S.accent=v;if(z=='amoled'){o().amoled=!o().amoled;S.theme='dark'}
+save();render()});
+document.addEventListener('input',e=>{if(e.target.id=='vq'){vq=e.target.value;$('#vl').innerHTML=vlist()}if(e.target.id=='sq'){sq=e.target.value;$('#sr').innerHTML=results()}});
+document.addEventListener('change',e=>{if(e.target.id=='acc'){S.accent=e.target.value;save();render()}});
+setInterval(()=>{if($('#lock').open)return;const t=today(),now=new Date().toTimeString().slice(0,5);let hit=0;L('rem').forEach(r=>{const due=r.repeat=='Daily'?t>=r.date:r.repeat=='Weekly'?t>=r.date&&date(t).getDay()==date(r.date).getDay():r.date==t;if(due&&r.time<=now&&r.fired!=t){r.fired=t;hit=1;toast('⏰ '+r.title);try{if(Notification.permission=='granted')new Notification(r.title)}catch(e){}}});if(hit)save()},15000);
+const h=location.hash;if(h=='#capture'||h=='#search'){const wait=setInterval(()=>{if($('#lock').open)return;clearInterval(wait);if(h=='#capture')open('capture');else{page='Search';render()}},300)}
+render();
+})();
+</script>
+<script>
+(()=>{
+const L=k=>{const s=o();if(!Array.isArray(s[k]))s[k]=[];return s[k]};
+const AR=['Productivity','Learning','Hobbies','Rest','Relationships'];
+const inp=(id,label,type='text',v='')=>`<label style="display:block;margin:8px 0">${label}${type=='area'?`<textarea id="${id}">${esc(v)}</textarea>`:`<input id="${id}" type="${type}" value="${esc(v)}">`}</label>`;
+const bt=(n,u,v='',c='')=>`<button class="${c}" data-u="${u}" data-v="${esc(v)}">${n}</button>`;
+let dq='',edit='',plan=null,draft='',tf='';
+const dl=()=>L('decisions').filter(d=>[d.title,d.why,d.expect,d.actual].join(' ').toLowerCase().includes(dq.toLowerCase())).slice().reverse().map(d=>card(esc(d.title),`<p class="m">${esc(d.date)}</p><p><b>Why:</b> ${esc(d.why)}</p><p><b>Expected:</b> ${esc(d.expect)}</p><p><b>Actual:</b> ${esc(d.actual||'Not reviewed yet')}</p>${bt('Edit','dedit',d.id)} ${bt('Delete','ddel',d.id)}`)).join('')||card('',none('No decisions recorded.'));
+pages.Decisions=()=>{const d=L('decisions').find(x=>x.id==edit)||{};return`<h1>Decision journal</h1>`+card(d.id?'Edit decision':'New decision',inp('d_t','Decision','text',d.title)+inp('d_w','Reasoning','area',d.why)+inp('d_e','Expected outcome','area',d.expect)+inp('d_a','Actual outcome (add later)','area',d.actual)+bt('Save','dsave','','p'))+`<p><input id="dq" placeholder="Search decisions" value="${esc(dq)}"></p><div class="g" id="dlist">${dl()}</div>`};
+pages['Future Self']=()=>{const t=today(),l=L('letters').slice().sort((a,b)=>a.open.localeCompare(b.open));return`<h1>Future self</h1>`+grid(card('Write a letter or milestone',inp('f_t','Title')+inp('f_b','Letter','area')+inp('f_d','Open on','date',add(t,30))+bt('Seal','fsave','','p')+'<p class="m">Hidden in the app until that date.</p>')+card('Upcoming and opened',l.map(x=>item(`${x.open>t?'🔒':'✉️'} ${esc(x.title)}<p class="m">${x.open>t?`Opens ${esc(x.open)}, in ${Math.round((date(x.open)-date(t))/864e5)} days`:esc(x.open)}</p>${x.open<=t?`<p style="white-space:pre-wrap">${esc(x.body)}</p>`:''}`,bt('✕','fdel',x.id))).join('')||none('No letters yet.')))};
+const radar=(a,b)=>{const pt=(i,v)=>{const g=Math.PI*2*i/5-Math.PI/2,r=v*8;return(130+Math.cos(g)*r).toFixed(1)+','+(105+Math.sin(g)*r).toFixed(1)},poly=(v,st,fill)=>`<polygon points="${v.map((n,i)=>pt(i,Number(n))).join(' ')}" fill="${fill}" stroke="${st}" stroke-width="2"/>`;
+return`<svg viewBox="0 0 260 210" width="100%" role="img" aria-label="Life balance wheel">${[2.5,5,7.5,10].map(r=>poly(AR.map(()=>r),'var(--line)','none')).join('')}${b?poly(b,'var(--mute)','none'):''}${a?poly(a,'var(--ac)','color-mix(in srgb,var(--ac) 30%,transparent)'):''}${AR.map((n,i)=>{const[x,y]=pt(i,11.8).split(',');return`<text x="${x}" y="${y}" text-anchor="middle" font-size="9" fill="var(--mute)">${n}</text>`}).join('')}</svg>`};
+pages.Balance=()=>{const h=L('balance'),a=h.at(-1),b=h.at(-2);return`<h1>Life balance wheel</h1>`+grid(card('Your wheel',radar(a?.v,b?.v)+`<p class="m">${a?'Saved '+esc(a.date)+'. Grey shows the previous check-in.':'Save your first check-in.'} There is no right shape.</p>`)+card('How satisfied do you feel? (1–10)',AR.map((n,i)=>`<label style="display:block">${n}<input type="range" id="b${i}" min="1" max="10" value="${Number(a?.v[i])||5}" style="padding:0"></label>`).join('')+bt('Save check-in','bsave','','p')))};
+const step=(r,k)=>{if(r.every!='Monthly')return add(k,r.every=='Daily'?1:r.every=='Weekly'?7:Math.max(1,Number(r.n)||1));const d=date(k),m=new Date(d.getFullYear(),d.getMonth()+1,1,12);m.setDate(Math.min(r.dom,new Date(m.getFullYear(),m.getMonth()+1,0).getDate()));return key(m)};
+const spawn=()=>{const t=today();let made=0;L('recur').forEach(r=>{if(!r.next||r.next>t)return;const id=r.id+'-'+r.next;if(!o().tasks.some(x=>x.id==id))o().tasks.push({id,t:r.title,pr:2,due:r.next,from:'',to:''});for(let i=0;i<5000&&r.next<=t;i++)r.next=step(r,r.next);made=1});return made};
+const goals=()=>[...o().goals.map(g=>[g.name,g.ms?.find(m=>!m.done)?.t]),...(o().yearly||[]).filter(g=>!g.done).map(g=>[g.t,g.t])].filter(g=>g[1]);
+const planner=pages.Planner;pages.Planner=()=>planner()+grid(card('Recurring tasks',inp('r_t','Task')+`<label>Repeats<select id="r_e"><option>Daily</option><option>Weekly</option><option>Monthly</option><option>Custom</option></select></label>`+inp('r_n','Every N days (custom only)','number',3)+inp('r_d','First date','date',today())+bt('Add recurring task','radd','','p')+L('recur').map(r=>item(`${esc(r.title)}<p class="m">${esc(r.every)}${r.every=='Custom'?', every '+Number(r.n)+' days':''}. Next ${esc(r.next)}</p>`,bt('Stop','rdel',r.id))).join(''))
++card('Fit tasks into my time',inp('p_s','Start at','time','17:00')+inp('p_a','Minutes available','number',120)+inp('p_m','Minutes per task','number',30)+bt('Suggest schedule','pmake','','p')+(plan?plan.map((p,i)=>item(esc(p.t),`<input type="time" id="pf${i}" value="${p.from}" aria-label="Start" style="width:105px"><input type="time" id="pt${i}" value="${p.to}" aria-label="End" style="width:105px">`)).join('')+(plan.length?bt('Apply to today','papply','','p'):none('No tasks fit.')):''))
++card('Weekly plan from goals',(goals().map((g,i)=>`<label style="display:block"><input type="checkbox" style="width:auto" class="wg" value="${i}"> ${esc(g[0])}</label>`).join('')||none('Add a goal with a milestone first.'))+bt('Draft my week','wmake')+(draft?`<p class="m">Edit freely. One task per line: date, then text.</p><textarea id="wd" style="min-height:160px">${esc(draft)}</textarea>`+bt('Save as tasks','wsave','','p'):'')));
+const tl=pages.Timeline;pages.Timeline=()=>{const box=document.createElement('div');box.innerHTML=tl();const C={Habits:/Started|check-in/,Achievements:/Unlocked/,Focus:/Focused/,Journal:/journal/,Workouts:/workout/,Tasks:/✔/};box.querySelectorAll?.('.h').forEach(e=>{const x=e.textContent;if(tf&&!(C[tf]?.test(x)||x.includes(tf)))e.remove()});return`<div class="row"><select id="tfc" aria-label="Category">${['',...Object.keys(C)].map(c=>`<option value="${c}" ${c==tf?'selected':''}>${c||'All categories'}</option>`).join('')}</select><input type="month" id="tfm" aria-label="Month" value="${/^\d/.test(tf)?tf:''}" style="width:auto"></div>`+box.innerHTML};
+Object.assign(IC,{Decisions:'⚖','Future Self':'✉',Balance:'⬠'});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-u]');if(!el)return;const{u,v}=el.dataset;
+if(u=='dsave'){const x={title:val('d_t'),why:val('d_w'),expect:val('d_e'),actual:val('d_a')};if(!x.title)return toast('Name the decision.');const d=L('decisions').find(d=>d.id==edit);d?Object.assign(d,x):L('decisions').push({id:uid(),date:today(),...x});edit='';toast('Saved')}
+if(u=='dedit'){edit=v;render();return scrollTo(0,0)}if(u=='ddel'){if(!sure(v))return;o().decisions=L('decisions').filter(d=>d.id!=v);if(edit==v)edit=''}
+if(u=='fsave'){const title=val('f_t'),body=val('f_b'),op=val('f_d');if(!title||!op)return toast('Add a title and date.');L('letters').push({id:uid(),title,body,open:op});toast('Sealed')}if(u=='fdel'){if(!sure(v))return;o().letters=L('letters').filter(x=>x.id!=v)}
+if(u=='bsave'){const h=L('balance').filter(x=>x.date!=today());h.push({date:today(),v:AR.map((n,i)=>+$('#b'+i).value)});o().balance=h;toast('Check-in saved')}
+if(u=='radd'){const title=val('r_t'),d=val('r_d'),n=+val('r_n');if(!title||d<today())return toast('Add a task and a date from today on.');if(val('r_e')=='Custom'&&!(n>=1&&n<=365))return toast('Choose 1 to 365 days.');if(L('recur').some(r=>r.title.toLowerCase()==title.toLowerCase()))return toast('That recurring task already exists.');L('recur').push({id:uid(),title,every:val('r_e'),n,next:d,dom:+d.slice(8)});spawn()}
+if(u=='rdel'){if(!sure(v))return;o().recur=L('recur').filter(r=>r.id!=v)}
+if(u=='pmake'){const s=val('p_s'),a=+val('p_a'),m=+val('p_m');if(!s||!(m>=5)||!(a>=m))return toast('Check the time and minutes.');const hm=n=>String(Math.floor(n/60)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0'),b=+s.slice(0,2)*60+ +s.slice(3),room=Math.min(Math.floor(a/m),Math.floor((1439-b)/m));plan=o().tasks.filter(x=>!x.done).sort((x,y)=>(x.due||'9').localeCompare(y.due||'9')||y.pr-x.pr).slice(0,Math.max(0,room)).map((x,i)=>({id:x.id,t:x.t,from:hm(b+i*m),to:hm(b+(i+1)*m)}))}
+if(u=='papply'){const r=plan.map((p,i)=>[p,val('pf'+i),val('pt'+i)]);if(r.some(([,f,t])=>!f||!t||f>=t))return toast('Each end time must be after its start.');r.forEach(([p,f,t])=>{const x=o().tasks.find(x=>x.id==p.id);if(x)Object.assign(x,{from:f,to:t,due:today()})});plan=null;toast('Schedule applied')}
+if(u=='wmake'){const g=goals(),pick=[...document.querySelectorAll('.wg:checked')].map(c=>g[c.value]);if(!pick.length)return toast('Select at least one goal.');draft=Array.from({length:7},(_,i)=>`${add(today(),i+1)} ${pick[i%pick.length][1]}`).join('\n')}
+if(u=='wsave'){let n=0;$('#wd').value.split('\n').forEach(l=>{const m=l.match(/^\s*(\d{4}-\d\d-\d\d)\s+(.+)/);if(m&&!o().tasks.some(x=>x.due==m[1]&&x.t==m[2])){o().tasks.push({id:uid(),t:m[2],pr:2,due:m[1],from:'',to:''});n++}});draft='';toast(n+' tasks added')}
+save();render()});
+document.addEventListener('input',e=>{if(e.target.id=='dq'){dq=e.target.value;$('#dlist').innerHTML=dl()}});
+document.addEventListener('change',e=>{if(e.target.id=='tfc'||e.target.id=='tfm'){tf=e.target.value;render()}});
+setInterval(()=>{if(!$('#lock').open&&spawn()){save();render()}},30000);
+if(!$('#lock').open&&spawn())save();
+window.spawnRecurring=spawn;render();
+})();
+</script>
+<style id="hid"></style><script>
+(()=>{
+window.jopen=false;
+const on=()=>{try{return JSON.parse(localStorage.getItem('ascend-lock'))?.v==2&&localStorage.getItem('ember')===null}catch(e){return false}};
+const W=window.Notification;if(W){const N=function(t){new W(o().np?'Ascend reminder':t)};Object.defineProperty(N,'permission',{get:()=>W.permission});N.requestPermission=()=>W.requestPermission();window.Notification=N}
+const seal=window.sealBackup;window.sealBackup=async t=>{const r=await seal(t);if(r){o().lastBackup=today();save()}return r};
+const ld=load;load=async t=>{if(String(t).length>5e6){toast('That file is too large to be an Ascend backup.');return false}return ld(t)};
+const j=pages.Journal;pages.Journal=()=>o().jlock&&on()&&!window.jopen?`<h1>Journal</h1>`+card('Private',`<input id="jp" type="password" placeholder="Enter your app PIN" aria-label="PIN"><p><button class="p" data-q="junlock">Open journal</button></p>`):j();
+const HIDE=['Journal','Gym','Chess','Yoga','Reading','Study','Gaming','Hydration','Sleep','Decisions','Balance','Future Self'];
+const opt=(id,label,cur,list)=>`<label style="display:block;margin:8px 0">${label} <select id="${id}">${list.map(([v,n])=>`<option value="${v}" ${v==cur?'selected':''}>${n}</option>`).join('')}</select></label>`;
+const chk=(id,label,v)=>`<label style="display:block;margin:8px 0"><input type="checkbox" id="${id}" style="width:auto" ${v?'checked':''}> ${label}</label>`;
+const row=(a,b)=>item(a,`<span class="m">${b}</span>`);
+pages.Privacy=()=>{const e=on(),np=window.Notification?.permission||'unavailable';
+return`<h1>Privacy and security</h1>`+grid(card('Status',row(e?'🟢 Data encrypted on this device':'🟠 Data is not encrypted',e?'AES-256-GCM':'Turn on the PIN lock')+row('Not encrypted','PIN salt, retry timer')+row('Cloud sync and sessions','None: no accounts')+row('Analytics','None collected')+row('Notification permission',esc(np))+row('Last encrypted export',esc(o().lastBackup||'Never')))
++card('Lock',`<button data-a="go" data-v="Settings">PIN and backup settings</button>`+opt('pv_after','Lock after leaving the app',o().lockAfter??30,[[0,'Immediately'],[30,'30 seconds'],[300,'5 minutes']])+opt('pv_idle','Lock after inactivity',o().idle??5,[[1,'1 minute'],[5,'5 minutes'],[15,'15 minutes'],[0,'Never']])+chk('pv_j','Ask PIN again for Journal (needs PIN lock)',o().jlock)+chk('pv_n','Hide details in notifications',o().np))
++card('Hide from menus',HIDE.map(n=>chk('h_'+n.replace(' ','_'),n,(o().hidden||[]).includes(n))).join('')+'<p class="m">Hiding keeps the data. Dashboard summaries and search may still show it.</p>')
++card('Recommendations',[!e&&'Turn on the PIN lock to encrypt your data.',!o().lastBackup&&'Export an encrypted backup.',!o().np&&'Hide notification details.'].filter(Boolean).map(x=>item(x)).join('')||none('No open recommendations.'))
++card('Your data',`<p><button data-a="go" data-v="Settings">Download or erase my data</button></p><p class="m">Data stays on this device until you erase it. Exports stay wherever you save them until you delete them. No accounts or app logs exist. The site host may log visits, and fonts load from Google.</p>`))};
+Object.assign(IC,{Privacy:'🛡'});
+const rr=render;render=()=>{if(page!='Journal')window.jopen=false;rr();$('#hid').textContent=(o().hidden||[]).filter(n=>HIDE.includes(n)).map(n=>`[data-a=go][data-v="${n}"]{display:none!important}`).join('')};
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-q=junlock]'))return;if(await window.checkPin($('#jp').value)){window.jopen=true;render()}else toast('Wrong PIN, or wait 30 seconds after 5 tries.')});
+document.addEventListener('change',e=>{const{id,value,checked}=e.target;if(id=='pv_after')o().lockAfter=+value;else if(id=='pv_idle')o().idle=+value;else if(id=='pv_j'){if(checked&&!on()){e.target.checked=false;return toast('Turn on the PIN lock first.')}o().jlock=checked}else if(id=='pv_n')o().np=checked;else if(id.startsWith('h_')){const n=id.slice(2).replace('_',' '),h=(o().hidden||[]).filter(x=>x!=n);if(checked)h.push(n);o().hidden=h}else return;save();render()});
+render();
 })();
 </script>
 <script>

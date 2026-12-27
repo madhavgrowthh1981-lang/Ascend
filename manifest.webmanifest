@@ -8,6 +8,16 @@
  "display": "standalone",
  "background_color": "#0b0b0f",
  "theme_color": "#0b0b0f",
+ "shortcuts": [
+  {
+   "name": "Quick capture",
+   "url": "./#capture"
+  },
+  {
+   "name": "Search",
+   "url": "./#search"
+  }
+ ],
  "icons": [
   {
    "src": "icon-192.png",
