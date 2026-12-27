@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Ember habit tracker</title>
+<title>Ascend habit tracker</title>
 <meta name="claude:search" content="A dark, minimalist habit tracker app. Add habits, check them off daily, build streaks, earn XP, titles and achievements, and review a calendar, heatmap and charts.">
 <meta name="theme-color" content="#0b0b0f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ascend">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
@@ -385,6 +385,39 @@ save();render()});
 let last=Date.now();setInterval(()=>{const r=M().timer,c=$('#stc');if(r&&c){const s=Math.floor((Date.now()-r.at)/1000);c.textContent=(s>=3600?Math.floor(s/3600)+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
 const h=G('remind');if(h&&Date.now()-last>=h*36e5){last=Date.now();toast('💧 Time for some water');try{if(Notification.permission=='granted')new Notification('Ascend: water break')}catch(e){}}},1000);
 render();
+})();
+</script>
+<style>#lock{background:var(--bg);color:var(--text);border:0;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh;margin:0;text-align:center}#lock[open]{display:grid;place-content:center;gap:12px;justify-items:center}#lock input{width:200px;text-align:center;font-size:22px;letter-spacing:.3em}</style>
+<dialog id="lock" aria-label="Ascend is locked"><svg width="72" height="72" aria-hidden="true"><use href="#logo"/></svg><h2>Enter your PIN</h2><input id="lk_in" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="PIN"><button class="p" data-lk="open">Unlock</button><p class="m" id="lk_msg" role="alert"></p><button data-lk="forgot" style="border:0">Forgot PIN?</button></dialog>
+<script>
+(()=>{
+/* Android needs notifications sent through the service worker */
+const N=window.Notification;
+if(N&&navigator.serviceWorker){const W=function(title){navigator.serviceWorker.ready.then(r=>r.showNotification(title,{icon:'icon-192.png',badge:'icon-192.png'})).catch(()=>{})};Object.defineProperty(W,'permission',{get:()=>N.permission});W.requestPermission=()=>N.requestPermission();window.Notification=W}
+const KEY='ascend-lock',box=$('#lock');let locked=false,hidden=0,fails=0,wait=0;
+const conf=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const hash=async(pin,salt)=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256))))};
+const lock=()=>{if(!conf())return;locked=true;document.querySelectorAll('dialog[open]').forEach(d=>d!=box&&d.close());$('#lk_in').value='';$('#lk_msg').textContent='';if(!box.open)box.showModal()};
+box.addEventListener('cancel',e=>e.preventDefault());box.addEventListener('close',()=>{if(locked)box.showModal()});
+const unlock=async()=>{const c=conf();if(Date.now()<wait)return $('#lk_msg').textContent='Too many tries. Wait 30 seconds.';
+if(c&&await hash($('#lk_in').value,c.salt)!=c.hash){$('#lk_in').value='';if(++fails>=5){fails=0;wait=Date.now()+3e4}return $('#lk_msg').textContent='Wrong PIN'}locked=false;fails=0;box.close()};
+document.addEventListener('keydown',e=>{if(!locked)return;if(e.key=='Enter'){e.preventDefault();unlock()}if(e.ctrlKey||e.metaKey)e.stopImmediatePropagation()},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=Date.now();else if(hidden&&Date.now()-hidden>30000)lock()});
+const base=pages.Settings;pages.Settings=()=>base()+grid(card('Privacy locker',`<p class="m">${conf()?'PIN lock is on. Ascend locks when opened, or after 30 seconds away.':'Lock Ascend with a 4–8 digit PIN.'} It stops casual snooping. It doesn’t encrypt stored data or backups.</p><input id="lk_a" type="password" inputmode="numeric" maxlength="8" placeholder="${conf()?'Current PIN':'New PIN'}"><p><input id="lk_b" type="password" inputmode="numeric" maxlength="8" placeholder="${conf()?'New PIN (to change)':'Repeat PIN'}"></p><div class="row">${conf()?'<button class="p" data-lk="change">Change PIN</button><button data-lk="off">Turn off</button><button data-lk="now">Lock now</button>':'<button class="p" data-lk="set">Turn on lock</button>'}</div>`)
++card('Notifications',`<p><button data-lk="allow">Allow notifications</button> <button data-lk="test">Send test</button></p><label>Daily check-in reminder<input type="time" id="lk_daily" value="${esc(o().daily||'')}"></label><p class="m">Habit reminder times also notify. These work only while Ascend is running. For a sure reminder when it’s closed, set a phone alarm too.</p>`));
+const save_=async pin=>{const salt=uid()+Math.random();localStorage.setItem(KEY,JSON.stringify({salt,hash:await hash(pin,salt)}))};
+const ping=t=>{toast(t);try{if(Notification.permission=='granted')new Notification(t)}catch(e){}};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-lk]');if(!b)return;const a=b.dataset.lk;
+if(a=='open')return unlock();if(a=='now')return lock();
+if(a=='forgot'){if($('#lk_msg').dataset.sure){localStorage.removeItem('ember');localStorage.removeItem(KEY);return location.reload()}$('#lk_msg').dataset.sure=1;return $('#lk_msg').textContent='This erases all Ascend data on this phone. Tap Forgot PIN again to confirm. You can then restore a backup.'}
+if(a=='allow'){try{const p=await Notification.requestPermission();toast(p=='granted'?'Notifications allowed':'Blocked. Allow them in phone settings.')}catch(e){toast('Notifications aren’t available here.')}return}
+if(a=='test'){if(window.Notification?.permission!='granted')return toast('Allow notifications first.');return ping('Ascend test notification')}
+try{const x=$('#lk_a').value,y=$('#lk_b').value,ok=p=>/^\d{4,8}$/.test(p),c=conf();
+if(a=='set'){if(!ok(x)||x!=y)return toast('Enter the same 4–8 digits twice.');await save_(x);toast('Lock is on. Remember your PIN.')}
+else{if(await hash(x,c.salt)!=c.hash)return toast('Current PIN is wrong.');if(a=='off'){localStorage.removeItem(KEY);toast('Lock turned off')}else{if(!ok(y))return toast('New PIN must be 4–8 digits.');await save_(y);toast('PIN changed')}}render()}catch(e){toast('The lock couldn’t be saved in this browser.')}});
+document.addEventListener('change',e=>{if(e.target.id=='lk_daily'){o().daily=e.target.value;save();toast('Reminder saved')}});
+let sent='';setInterval(()=>{const t=today();if(o().daily&&sent!=t&&new Date().toTimeString().slice(0,5)==o().daily){sent=t;ping('Time for your daily check-in')}},20000);
+lock();
 })();
 </script>
 <script>
