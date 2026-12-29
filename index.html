@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ascend habit tracker</title>
 <meta name="claude:search" content="A dark, minimalist habit tracker app. Add habits, check them off daily, build streaks, earn XP, titles and achievements, and review a calendar, heatmap and charts.">
@@ -83,7 +84,7 @@ const empty='<p class="m">No habits yet. Add your first one to start a streak.</
 const pages={
 Dashboard(){const t=today(),x=dayStat(t),p=x.t?Math.round(x.d/x.t*100):0,v=xp(),h=new Date().getHours(),w=weekStart(t),l=S.habits.filter(h=>due(h,t));
 const quotes=['Small steps, taken daily, travel far.','Start before you feel ready.','Today’s effort is tomorrow’s ease.','One check mark at a time.','Show up, even briefly.'];
-return`<h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${S.name?', '+esc(S.name):''}</h1><div class="c" style="margin:12px 0 6px"><b style="display:block;font-size:24px">${new Date().toLocaleDateString(undefined,{weekday:'long'})}</b><span class="m">${new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})}</span></div><p class="m">Level ${v.l} ${v.title}</p>
+return`<h1>Good ${h<5?'night':h<12?'morning':h<17?'afternoon':'evening'}, ${esc(S.name||'Love')} ✨</h1><div class="c" style="margin:12px 0 6px"><b style="display:block;font-size:24px">${new Date().toLocaleDateString(undefined,{weekday:'long'})}</b><span class="m">${new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'})}</span></div><p class="m">Level ${v.l} ${v.title}</p>
 <div class="g">${card('Today',`<div class="row"><div class="ring" style="--v:${p}"><span>${p}%</span></div><div><p><b>${x.d}</b> of ${x.t} scheduled done</p><p>${S.habits.filter(h=>!(h.off||[]).some(o=>!o[1])).length} active habits</p><p>🔥 ${overall().cur}-day overall streak</p></div></div><p class="m">“${quotes[date(t).getDate()%quotes.length]}”</p>`)}
 ${card('Checklist',S.habits.length?l.map(h=>row(h,t)).join('')||'<p class="m">Nothing scheduled today.</p>':empty)}
 ${card('This week',`<div class="cal">${[0,1,2,3,4,5,6].map(i=>{const k=add(w,i);return`<div><span class="m">${DN[date(k).getDay()]}</span><button class="${cls(k)} ${k==t?'sel':''}" data-a="day" data-v="${k}">${date(k).getDate()}</button></div>`}).join('')}</div>`)}
@@ -224,7 +225,7 @@ note:['Daily note',()=>`<textarea id="note" aria-label="Daily note" data-k="${to
 focus:['Focus today',()=>`<p><b>${fmin(today())} min</b></p><button data-a="go" data-v="Focus">Open Focus</button>`],
 tasks:['Tasks due',()=>o().tasks.filter(t=>!t.done&&t.due&&t.due<=today()).map(t=>item(esc(t.t))).join('')||none('Nothing due.')]};
 let edit=false,drag='';const layout=()=>{const d=o().dash||={order:['today','list','week','note'],off:['focus','tasks']};d.order=[...new Set([...d.order,...d.off,...Object.keys(W)])].filter(k=>W[k]);return d};
-pages.Dashboard=()=>{const d=layout(),n=new Date(),h=n.getHours();return`<h1>Good ${h<12?'morning':h<18?'afternoon':'evening'}${S.name?', '+esc(S.name):''}</h1><p class="m">${n.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p><button data-n="edit">${edit?'Done':'Customize'}</button><div class="g">${d.order.filter(k=>edit||!d.off.includes(k)).map(k=>`<section class="c w" data-w="${k}" draggable="${edit}"><h2>${W[k][0]}</h2>${edit?`<div class="row"><button data-n="up" data-v="${k}">Move up</button><button data-n="down" data-v="${k}">Move down</button><button data-n="hide" data-v="${k}">${d.off.includes(k)?'Show':'Hide'}</button></div>`:W[k][1]()}</section>`).join('')}</div>`};
+pages.Dashboard=()=>{const d=layout(),n=new Date(),h=n.getHours();return`<h1>Good ${h<5?'night':h<12?'morning':h<17?'afternoon':'evening'}, ${esc(S.name||'Love')} ✨</h1><p class="m">${n.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p><button data-n="edit">${edit?'Done':'Customize'}</button><div class="g">${d.order.filter(k=>edit||!d.off.includes(k)).map(k=>`<section class="c w" data-w="${k}" draggable="${edit}"><h2>${W[k][0]}</h2>${edit?`<div class="row"><button data-n="up" data-v="${k}">Move up</button><button data-n="down" data-v="${k}">Move down</button><button data-n="hide" data-v="${k}">${d.off.includes(k)?'Show':'Hide'}</button></div>`:W[k][1]()}</section>`).join('')}</div>`};
 const move=(k,i)=>{const a=layout().order,j=a.indexOf(k);if(i<0||i>=a.length)return;a.splice(j,1);a.splice(i,0,k);save();render()};
 document.addEventListener('dragstart',e=>drag=e.target.dataset?.w||'');document.addEventListener('dragover',e=>{if(drag&&e.target.closest('.w'))e.preventDefault()});document.addEventListener('drop',e=>{const t=e.target.closest('.w');if(t&&drag){e.preventDefault();move(drag,layout().order.indexOf(t.dataset.w))}drag=''});
 /* correlations and trend */
@@ -388,13 +389,13 @@ render();
 })();
 </script>
 <style>#lock{background:var(--bg);color:var(--text);border:0;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh;margin:0;text-align:center}#lock[open]{display:grid;place-content:center;gap:12px;justify-items:center}#lock input{width:200px;text-align:center;font-size:22px;letter-spacing:.3em}</style>
-<dialog id="lock" aria-label="Ascend is locked"><svg width="72" height="72" aria-hidden="true"><use href="#logo"/></svg><h2>Enter your PIN</h2><input id="lk_in" type="password" maxlength="64" autocomplete="off" aria-label="PIN"><button class="p" data-lk="open">Unlock</button><p class="m" id="lk_msg" role="alert"></p><button data-lk="forgot" style="border:0">Forgot PIN?</button></dialog>
+<dialog id="lock" aria-label="Ascend is locked"><svg width="72" height="72" aria-hidden="true"><use href="#logo"/></svg><h2 id="lk_h">Enter your PIN</h2><input id="lk_in" type="password" maxlength="64" autocomplete="off" aria-label="PIN"><input id="lk_in2" type="password" maxlength="64" autocomplete="off" aria-label="Repeat PIN" placeholder="Repeat" hidden><button class="p" data-lk="open">Unlock</button><p class="m" id="lk_msg" role="alert"></p><button data-lk="forgot" style="border:0">Forgot PIN?</button></dialog>
 <script>
 (()=>{
 /* Android needs notifications sent through the service worker */
 const N=window.Notification;
 if(N&&navigator.serviceWorker){const W=function(title){navigator.serviceWorker.ready.then(r=>r.showNotification(title,{icon:'icon-192.png',badge:'icon-192.png'})).catch(()=>{})};Object.defineProperty(W,'permission',{get:()=>N.permission});W.requestPermission=()=>N.requestPermission();window.Notification=W}
-const KEY='ascend-lock',box=$('#lock');let locked=false,hidden=0,fails=0,wait=+localStorage.getItem('ascend-wait')||0,key=null,salt='',queue=Promise.resolve();
+const KEY='ascend-lock',box=$('#lock');let locked=false,hidden=0,fails=+localStorage.getItem('ascend-fails')||0,wait=+localStorage.getItem('ascend-wait')||0,key=null,salt='',queue=Promise.resolve();
 const conf=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
 const b64=u=>{let t='';u.forEach(c=>t+=String.fromCharCode(c));return btoa(t)},bin=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),enc=t=>new TextEncoder().encode(t);
 const derive=async(pin,sl,iterations,use)=>{const k=await crypto.subtle.importKey('raw',enc(pin),'PBKDF2',false,['deriveBits','deriveKey']);const par={name:'PBKDF2',salt:enc(sl),iterations,hash:'SHA-256'};return use?crypto.subtle.deriveKey(par,k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']):b64(new Uint8Array(await crypto.subtle.deriveBits(par,k,256)))};
@@ -404,19 +405,21 @@ const plainSave=save;save=()=>{if(locked)return;if(!key){if(conf()?.v!=2)plainSa
 const dropPlain=()=>{localStorage.removeItem('ember');localStorage.removeItem('ember_bad')};
 const protect=async pin=>{const sl=b64(crypto.getRandomValues(new Uint8Array(16))),k=await derive(pin,sl,600000,1),text=JSON.stringify(S);await queue;await seal(k,sl,text);if(await unseal(k,conf())!=text)throw 0;key=k;salt=sl;dropPlain();save()};
 const relock=async()=>{await queue;location.reload()};
-window.checkPin=async pin=>{const c=conf();if(!c||Date.now()<wait)return false;try{await unseal(await derive(pin,c.salt,600000,1),c);fails=0;return true}catch(e){if(++fails>=5){fails=0;wait=Date.now()+3e4;localStorage.setItem('ascend-wait',wait)}return false}};
+const miss=()=>{if(++fails>=5){fails=0;wait=Date.now()+3e4;localStorage.setItem('ascend-wait',wait)}localStorage.setItem('ascend-fails',fails)};
+window.checkPin=async pin=>{const c=conf();if(!c||Date.now()<wait)return false;try{await unseal(await derive(pin,c.salt,600000,1),c);fails=0;localStorage.removeItem('ascend-fails');return true}catch(e){miss();return false}};
 let act=Date.now();['pointerdown','keydown','scroll'].forEach(n=>document.addEventListener(n,()=>act=Date.now(),true));
 setInterval(()=>{const m=o().idle??5;if(!locked&&key&&m&&!o().run&&!o().life?.timer&&Date.now()-act>m*6e4){lock();relock()}},10000);
-const lock=()=>{if(!conf())return;locked=true;document.querySelectorAll('dialog[open]').forEach(d=>d!=box&&d.close());$('#lk_in').value='';$('#lk_msg').textContent='';if(!box.open)box.showModal()};
+const lock=()=>{const fresh=!conf();if(fresh&&saveFail)return;locked=true;$('#lk_h').textContent=fresh?'Set a PIN to encrypt your data':'Enter your PIN';$('#lk_in2').hidden=!fresh;$('[data-lk=open]').textContent=fresh?'Set PIN':'Unlock';$('[data-lk=forgot]').hidden=fresh;document.querySelectorAll('dialog[open]').forEach(d=>d!=box&&d.close());$('#lk_in').value='';$('#lk_in2').value='';$('#lk_msg').textContent=fresh?'At least 8 characters. Mix letters and numbers. A forgotten PIN can’t be recovered.':'';if(!box.open)box.showModal()};
 box.addEventListener('cancel',e=>e.preventDefault());box.addEventListener('close',()=>{if(locked)box.showModal()});
 const unlock=async()=>{const c=conf(),pin=$('#lk_in').value;if(Date.now()<wait)return $('#lk_msg').textContent='Too many tries. Wait 30 seconds.';
-const bad=()=>{$('#lk_in').value='';if(++fails>=5){fails=0;wait=Date.now()+3e4;localStorage.setItem('ascend-wait',wait)}$('#lk_msg').textContent='Wrong PIN'};
-try{if(c?.v==2){const k=await derive(pin,c.salt,600000,1);let text;try{text=await unseal(k,c)}catch(e){return bad()}S={...blank(),...JSON.parse(text)};key=k;salt=c.salt;dropPlain()}
-else if(c){if(await derive(pin,c.salt,100000)!=c.hash)return bad();await protect(pin);if(pin.length<6)toast('Set a longer PIN in Settings for stronger protection.')}}catch(e){return $('#lk_msg').textContent='Couldn’t open the data. Nothing was deleted.'}
-locked=false;fails=0;box.close();render()};
+const bad=()=>{$('#lk_in').value='';miss();$('#lk_msg').textContent='Wrong PIN'};
+try{if(!c){if(pin.length<8||pin!=$('#lk_in2').value)return $('#lk_msg').textContent='Enter the same PIN twice, at least 8 characters.';await protect(pin)}
+else if(c.v==2){const k=await derive(pin,c.salt,600000,1);let text;try{text=await unseal(k,c)}catch(e){return bad()}S={...blank(),...JSON.parse(text)};key=k;salt=c.salt;dropPlain()}
+else{if(await derive(pin,c.salt,100000)!=c.hash)return bad();await protect(pin);if(pin.length<8)toast('Set a longer PIN in Settings for stronger protection.')}}catch(e){return $('#lk_msg').textContent='Couldn’t open the data. Nothing was deleted.'}
+locked=false;fails=0;localStorage.removeItem('ascend-fails');$('#lk_in').value=$('#lk_in2').value='';box.close();render()};
 document.addEventListener('keydown',e=>{if(!locked)return;if(e.key=='Enter'){e.preventDefault();unlock()}if(e.ctrlKey||e.metaKey)e.stopImmediatePropagation()},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hidden=Date.now();else if(!locked&&key&&hidden&&Date.now()-hidden>(o().lockAfter??30)*1000){lock();relock()}});
-const base=pages.Settings;pages.Settings=()=>base()+grid(card('Privacy locker',`<p class="m">${conf()?'PIN lock is on. Ascend locks when opened, or after 30 seconds away.':'Lock Ascend with a PIN of 6 or more characters.'} Stored data is encrypted with your PIN. A longer PIN with letters is much harder to guess. Exports and cloud backups are encrypted with a backup password you choose. Reminders start after you unlock.</p><input id="lk_a" type="password" maxlength="64" placeholder="${conf()?'Current PIN':'New PIN'}"><p><input id="lk_b" type="password" maxlength="64" placeholder="${conf()?'New PIN (to change)':'Repeat PIN'}"></p><div class="row">${conf()?'<button class="p" data-lk="change">Change PIN</button><button data-lk="off">Turn off</button><button data-lk="now">Lock now</button>':'<button class="p" data-lk="set">Turn on lock</button>'}</div>`)
+const base=pages.Settings;pages.Settings=()=>base()+grid(card('Privacy locker',`<p class="m">${conf()?'PIN lock is on. Ascend locks when opened, or after 30 seconds away.':'Lock Ascend with a PIN of 8 or more characters.'} Stored data is encrypted with your PIN. A longer PIN with letters is much harder to guess. Exports and cloud backups are encrypted with a backup password you choose. Reminders start after you unlock.</p><input id="lk_a" type="password" maxlength="64" placeholder="${conf()?'Current PIN':'New PIN'}"><p><input id="lk_b" type="password" maxlength="64" placeholder="${conf()?'New PIN (to change)':'Repeat PIN'}"></p><div class="row">${conf()?'<button class="p" data-lk="change">Change PIN</button><button data-lk="now">Lock now</button>':'<button class="p" data-lk="set">Turn on lock</button>'}</div>`)
 +card('Notifications',`<p><button data-lk="allow">Allow notifications</button> <button data-lk="test">Send test</button></p><label>Daily check-in reminder<input type="time" id="lk_daily" value="${esc(o().daily||'')}"></label><p class="m">Habit reminder times also notify. These work only while Ascend is running. For a sure reminder when it’s closed, set a phone alarm too.</p>`));
 const ping=t=>{toast(t);try{if(Notification.permission=='granted')new Notification(t)}catch(e){}};
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-lk]');if(!b)return;const a=b.dataset.lk;
@@ -424,10 +427,10 @@ if(a=='open')return unlock();if(a=='now'){lock();return relock()}
 if(a=='forgot'){if($('#lk_msg').dataset.sure){localStorage.removeItem('ember');localStorage.removeItem(KEY);return location.reload()}$('#lk_msg').dataset.sure=1;return $('#lk_msg').textContent='This erases all Ascend data on this phone. Tap Forgot PIN again to confirm. You can then restore a backup.'}
 if(a=='allow'){try{const p=await Notification.requestPermission();toast(p=='granted'?'Notifications allowed':'Blocked. Allow them in phone settings.')}catch(e){toast('Notifications aren’t available here.')}return}
 if(a=='test'){if(window.Notification?.permission!='granted')return toast('Allow notifications first.');return ping('Ascend test notification')}
-try{const x=$('#lk_a').value,y=$('#lk_b').value,ok=p=>p.length>=6,c=conf();
-if(a=='set'){if(!ok(x)||x!=y)return toast('Enter the same PIN twice, at least 6 characters.');await protect(x);toast('Lock is on and data is encrypted. Remember your PIN.')}
+try{const x=$('#lk_a').value,y=$('#lk_b').value,ok=p=>p.length>=8,c=conf();
+if(a=='set'){if(!ok(x)||x!=y)return toast('Enter the same PIN twice, at least 8 characters.');await protect(x);toast('Lock is on and data is encrypted. Remember your PIN.')}
 else{if(await derive(x,c.salt,600000,1).then(k=>unseal(k,c)).then(()=>1,()=>0)!=1)return toast('Current PIN is wrong.');
-if(a=='off'){await queue;key=null;localStorage.setItem('ember',JSON.stringify(S));localStorage.removeItem(KEY);toast('Lock turned off')}else{if(!ok(y))return toast('New PIN needs at least 6 characters.');await protect(y);toast('PIN changed')}}render()}catch(e){toast('The lock couldn’t be changed. Your data is unchanged.')}});
+if(!ok(y))return toast('New PIN needs at least 8 characters.');await protect(y);toast('PIN changed')}render()}catch(e){toast('The lock couldn’t be changed. Your data is unchanged.')}});
 /* imported and restored backups can never carry markup */
 const clean=v=>typeof v=='string'?v.replace(/[<>"'`]/g,c=>({'<':'‹','>':'›','"':'”',"'":'’','`':'‘'}[c])):Array.isArray(v)?v.map(clean):v&&typeof v=='object'?Object.fromEntries(Object.entries(v).filter(([k])=>k!='__proto__').map(([k,x])=>[clean(k),clean(x)])):v;
 const rawLoad=load;load=t=>{let d;try{d=clean(JSON.parse(t))}catch(e){return rawLoad(t)}rawLoad(JSON.stringify(d))};
@@ -442,7 +445,7 @@ lock();
 const b64=u=>{let t='';u.forEach(c=>t+=String.fromCharCode(c));return btoa(t)},bin=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const keyFor=async(pw,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 const askPass=create=>new Promise(done=>{const d=$('#dlg');let out=null;d.innerHTML=`<h2>${create?'Set a backup password':'Enter backup password'}</h2><p class="m">${create?'You need it to restore. It can’t be recovered if forgotten.':'The password used when this backup was made.'}</p><input id="bp1" type="password" placeholder="Password" aria-label="Backup password">${create?'<p><input id="bp2" type="password" placeholder="Repeat password" aria-label="Repeat password"></p>':''}<p class="row"><button class="p" id="bpok">Continue</button><button data-a="close">Cancel</button></p>`;
-$('#bpok').onclick=()=>{const v=$('#bp1').value;if(create&&(v.length<6||v!=$('#bp2').value))return toast('Enter the same password twice, at least 6 characters.');out=v;d.close()};d.addEventListener('close',()=>{d.innerHTML='';done(out)},{once:true});d.showModal()});
+$('#bpok').onclick=()=>{const v=$('#bp1').value;if(create&&(v.length<8||v!=$('#bp2').value))return toast('Enter the same password twice, at least 8 characters.');out=v;d.close()};d.addEventListener('close',()=>{d.innerHTML='';done(out)},{once:true});d.showModal()});
 window.askPass=askPass;
 window.sealBackup=async text=>{const pw=await askPass(true);if(!pw)return null;try{const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),d=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFor(pw,salt),new TextEncoder().encode(text));return JSON.stringify({ascendBackup:1,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(d))})}catch(e){toast('Couldn’t encrypt the backup.');return null}};
 const prev=load;load=async t=>{let c=null;try{c=JSON.parse(t)}catch(e){}
@@ -646,6 +649,29 @@ if(a=='gdel'){if(!sure(v))return;await tx('readwrite',s=>s.delete(v));return pul
 save();render()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-lk=forgot]')&&$('#lk_msg').dataset.sure)indexedDB.deleteDatabase('ascend-gallery')},true);
 document.addEventListener('change',e=>{const{id,value,files}=e.target;if(id=='n_gr'){if(files[0])restore(files[0]);return}if(id=='n_md')md=value||today();else if(id=='n_mt')mt=value;else if(id=='n_fd')fd=value||today();else if(id=='n_ff')fn=value;else if(id=='n_fg'){o().kgoal=+value||2000;save()}else return;render()});
+render();
+})();
+</script>
+<script>
+(()=>{
+QUOTES.push('Sapne bade rakho, shuruaat aaj chhoti hi sahi.','Jo aaj mushkil hai, wahi kal tumhari pehchaan banega.','Shor mat karo, kaam ko bolne do.','Log tab poochenge jab result dikhega. Tab tak lage raho.','Motivation aata jaata hai, discipline saath rehta hai.','Khud se kiya vaada sabse bada hota hai.','Scroll kam, skill zyada.','Ek saal baad tum aaj ki mehnat ko thank you bologe.','Comparison chhodo, kal wale khud ko harao.','Dheere chalo, par ruko mat.','Paisa skill ke peeche aata hai, shortcut ke peeche nahi.','Phone side mein, sapna saamne.','Haar tab hai jab koshish band ho.','Akele mehnat karna bhi ek flex hai.','Aaj ka focus, kal ki freedom.');
+/* themes: name, background, card, line, accent */
+const TH=[['Midnight','#070b1a','#10172b','#223052','#5b8cff'],['Forest','#08120d','#102019','#223a2e','#3fbf7f'],['Rose','#160a11','#22111b','#3d2231','#e76a9f'],['Sunset','#160d08','#23160e','#402a1c','#f08a3c'],['Ocean','#061317','#0d2027','#1d3b45','#2bb8c9']];
+const rr=render;render=()=>{rr();const t=TH.find(t=>t[0]==o().skin);if(t&&S.theme=='dark')['--bg','--card','--line','--ac'].forEach((v,i)=>document.documentElement.style.setProperty(v,t[i+1]))};
+const set=pages.Settings;pages.Settings=()=>set()+grid(card('App themes',`<div class="row">${TH.map(t=>`<button data-sk="theme" data-v="${t[0]}" style="background:${t[2]};color:#fff;border-color:${t[4]}">${o().skin==t[0]?'✓ ':''}${t[0]}</button>`).join('')}<button data-sk="theme" data-v="">Default</button></div>`));
+const ROAD=[['Video editing',['Learn cuts and trimming in CapCut or VN','Add captions, music and sound effects','Learn transitions and colour correction','Edit 10 practice reels','Build a portfolio of 5 best edits','Show your portfolio to a first client with an adult’s help']],
+['Trading (learning only)',['Learn what stocks, risk and loss mean','Read charts and candlesticks','Learn stop-loss and position size','Paper trade for 3 months, no real money','Keep a journal of every paper trade','Review results with a trusted adult']],
+['Graphic design',['Learn layout, colour and fonts','Make 10 posters in Canva','Make 10 thumbnails','Redesign 3 posts for practice','Build a portfolio']],
+['Content creation',['Pick one niche','Write 10 hooks and scripts','Make 15 short videos','Check which videos people watch fully','Post on a fixed schedule']],
+['Digital marketing',['Learn how social media reach works','Learn basic SEO','Write captions and calls to action','Plan a one-month content calendar','Run a practice campaign for your own page']],
+['AI tools',['Learn to write clear prompts','Use AI to plan and script a video','Check AI answers for mistakes','Build one small project with AI']],
+['Communication and English',['Speak 5 minutes daily on any topic','Read 15 minutes daily','Write a polite message to a client','Record a 1-minute self introduction']]];
+const L=()=>Array.isArray(o().skill)?o().skill:(o().skill=[]);
+const sk=pages.Skills;pages.Skills=()=>sk()+(ROAD.some(r=>!L().some(x=>x.title==r[0]))?card('Money and life skill roadmaps',`<p class="m">7 ready roadmaps. Tick each step as you finish it. Earnings aren’t guaranteed.</p><button class="p" data-sk="road">Add roadmaps</button>`):'');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if(!b)return;
+if(b.dataset.sk=='theme'){o().skin=b.dataset.v;o().amoled=false;S.theme='dark'}
+else{ROAD.forEach(([title,st])=>{if(!L().some(x=>x.title==title))L().push({id:uid(),title,folder:'Money and life skills',steps:st.map(t=>({id:uid(),t})),checks:{}})});toast('Roadmaps added')}
+save();render()});
 render();
 })();
 </script>
