@@ -584,6 +584,59 @@ render();
 })();
 </script>
 <script>
+(()=>{
+const L=k=>{const s=o();if(!Array.isArray(s[k]))s[k]=[];return s[k]};
+const inr=n=>(n<0?'-₹':'₹')+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const field=(id,l,type='text',v='',x='')=>`<label style="display:block;margin:8px 0">${l}<input id="${id}" type="${type}" value="${esc(v)}" ${x}></label>`;
+const pick=(id,l,list,cur)=>`<label style="display:block;margin:8px 0">${l}<select id="${id}" style="width:100%">${list.map(v=>`<option ${v==cur?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+const nb=(t,a,v='',c='')=>`<button class="${c}" data-mx="${a}" data-v="${esc(v)}">${t}</button>`;
+const TY={Expense:['Food','Travel','Shopping','Bills','Rent','Health','Study','Fun','Other'],Earning:['Salary','Business','Freelance','Pocket money','Gift','Other'],Saving:['Bank','Cash','Investment','Emergency fund','Other']};
+let md=today(),mt='Expense';
+const tot=p=>{const r={Earning:0,Expense:0,Saving:0};L('money').forEach(e=>{if(String(e.d).startsWith(p)&&e.type in r)r[e.type]+=Math.round(e.amt*100)});for(const k in r)r[k]/=100;return r};
+const stats=r=>item('Earned',inr(r.Earning))+item('Spent',inr(r.Expense))+item('Saved',inr(r.Saving))+item('<b>Left in hand</b>',`<b>${inr(Math.round((r.Earning-r.Expense-r.Saving)*100)/100)}</b>`);
+pages.Expenses=()=>{const m=md.slice(0,7),all=L('money'),cats={};all.forEach(e=>{if(e.type=='Expense'&&String(e.d).startsWith(m))cats[e.cat]=(cats[e.cat]||0)+Number(e.amt)});const max=Math.max(1,...Object.values(cats)),months=[...new Set(all.map(e=>String(e.d).slice(0,7)))].sort().reverse();
+return`<h1>Expenses</h1>`+grid(card('Add entry',field('n_md','Date','date',md)+pick('n_mt','Type',Object.keys(TY),mt)+field('n_ma','Amount (₹)','number','','inputmode="decimal" min="0" step="any"')+pick('n_mc','Category',TY[mt])+field('n_mn','Note (optional)')+nb('Add entry','madd','','p'))
++card('Day: '+esc(md),stats(tot(md))+all.filter(e=>e.d==md).map(e=>item(`${esc(e.type)}, ${esc(e.cat)} <span class="m">${esc(e.note)}</span>`,inr(Number(e.amt))+' '+nb('✕','mdel',e.id))).join(''))
++card('Month: '+esc(m),stats(tot(m))+Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<p>${esc(c)}: ${inr(v)}</p><div class="bar"><i style="width:${v/max*100}%"></i></div>`).join(''))
++card('All months',months.map(x=>{const r=tot(x);return item(esc(x),`<span class="m">Earned ${inr(r.Earning)}<br>Spent ${inr(r.Expense)}<br>Saved ${inr(r.Saving)}</span>`)}).join('')||none('Add your first entry to see monthly totals.')))};
+/* name, kcal per 100 g, grams per katori, grams per piece (0 = unit not offered) */
+const FOODS=[['Roti / chapati',297,0,40],['Paratha (plain)',320,0,80],['Cooked rice',130,150,0],['Dal (cooked)',105,150,0],['Rajma / chole',140,150,0],['Mixed veg sabzi',100,150,0],['Paneer sabzi',200,150,0],['Paneer (raw)',290,130,0],['Chicken curry',170,150,0],['Egg (boiled)',155,0,50],['Curd',62,150,0],['Milk',65,150,0],['Poha',160,120,0],['Upma',150,150,0],['Idli',140,0,40],['Dosa (plain)',190,0,90],['Samosa',290,0,75],['Banana',89,0,100],['Apple',52,0,150],['Tea with milk and sugar',45,150,0],['Sugar',400,0,0],['Ghee',900,0,0]];
+let fd=today(),fn=FOODS[0][0];
+const foods=()=>[...FOODS,...L('foods').map(f=>[f.name,+f.k,+f.kat,+f.pc])];
+const food=()=>foods().find(f=>f[0]==fn)||FOODS[0];
+const kc=d=>Math.round(L('meals').filter(e=>e.d==d).reduce((n,e)=>n+Number(e.kcal),0));
+pages.Calories=()=>{const f=food(),u=['Grams',...(f[2]?['Katori']:[]),...(f[3]?['Number']:[])],goal=+o().kgoal||2000,t=kc(fd);
+return`<h1>Calories</h1>`+grid(card('Day total',`<p><b>${t}</b> of ${goal} kcal</p>${bar(Math.min(100,t/goal*100))}`+field('n_fd','Date','date',fd)+field('n_fg','Daily goal (kcal)','number',goal))
++card('Add food',pick('n_ff','Food',foods().map(x=>x[0]),f[0])+pick('n_fu','Unit',u,u.at(-1))+field('n_fq','Quantity','number','','min="0" step="any"')+pick('n_fm','Meal',['Breakfast','Lunch','Snack','Dinner'])+nb('Add food','fadd','','p'))
++card('Eaten',L('meals').filter(e=>e.d==fd).map(e=>item(`${esc(e.name)} <span class="m">${esc(e.meal)}, ${esc(e.q)} ${esc(e.unit)}</span>`,Math.round(e.kcal)+' kcal '+nb('✕','fdel',e.id))).join('')||none('Nothing logged for this day.'))
++card('Add your own food',field('n_cn','Name')+field('n_ck','Calories per 100 g','number')+field('n_ct','Grams in 1 katori (optional)','number')+field('n_cp','Grams in 1 piece (optional)','number')+nb('Save food','cadd'))
++card('Last 7 days',[0,1,2,3,4,5,6].map(i=>{const k=add(today(),-i);return item(k,kc(k)+' kcal')}).join('')))+'<p class="m">Calorie values are rough estimates. Recipes, oil and katori size change them.</p>'};
+/* photos live in IndexedDB: too big for localStorage */
+let wins=[];
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('ascend-gallery',1);r.onupgradeneeded=()=>r.result.createObjectStore('wins',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(mode,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('wins',mode),r=fn(t.objectStore('wins'));t.oncomplete=()=>{d.close();ok(r.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}})};
+const pull=async()=>{try{wins=(await tx('readonly',s=>s.getAll())).sort((a,b)=>b.d.localeCompare(a.d));if(page=='Gallery')render()}catch(e){toast('The gallery couldn’t be opened.')}};
+const shrink=async file=>{const i=await createImageBitmap(file),s=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.max(1,i.width*s);c.height=Math.max(1,i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)};
+pages.Gallery=()=>`<h1>Achievement gallery</h1>`+grid(card('Add an achieved goal',field('n_gt','What did you achieve?','text','','maxlength="80"')+field('n_gd','Date','date',today())+field('n_gf','Photo','file','','accept="image/*"')+nb('Add to gallery','gadd','','p')+'<p class="m">Photos stay only in this browser. They are not encrypted or part of backups, so keep the originals.</p>')
++(wins.map(w=>card(esc(w.t),`<img src="${esc(w.img)}" alt="${esc(w.t)}" style="width:100%;border-radius:9px"><p class="m">${esc(w.d)}</p><div class="row"><a href="${esc(w.img)}" download="achievement.jpg" style="color:var(--ac)">Download</a>${nb('Delete','gdel',w.id)}</div>`)).join('')||card('Your gallery',none('Your first achieved goal goes here.'))));
+Object.assign(IC,{Expenses:'₹',Calories:'◒',Gallery:'▣'});
+document.addEventListener('click',async e=>{
+if(e.target.closest('[data-a=wipe]')&&!armed){await tx('readwrite',s=>s.clear());wins=[];return}
+const b=e.target.closest('[data-mx]');if(!b)return;const{mx:a,v}=b.dataset;
+if(a=='madd'){const amt=+val('n_ma');if(!(amt>0))return toast('Enter an amount.');L('money').push({id:uid(),d:md,type:mt,amt,cat:val('n_mc'),note:val('n_mn')});toast('Entry added')}
+if(a=='mdel'){if(!sure(v))return;o().money=L('money').filter(x=>x.id!=v)}
+if(a=='fadd'){const f=food(),q=+val('n_fq'),unit=val('n_fu');if(!(q>0))return toast('Enter a quantity.');const g=unit=='Katori'?q*f[2]:unit=='Number'?q*f[3]:q;L('meals').push({id:uid(),d:fd,name:f[0],q,unit,meal:val('n_fm'),kcal:g*f[1]/100});toast('Food added')}
+if(a=='fdel'){if(!sure(v))return;o().meals=L('meals').filter(x=>x.id!=v)}
+if(a=='cadd'){const name=val('n_cn'),k=+val('n_ck');if(!name||!(k>0))return toast('Add a name and calories per 100 g.');if(foods().some(f=>f[0]==name))return toast('That name already exists.');L('foods').push({name,k,kat:+val('n_ct')||0,pc:+val('n_cp')||0});fn=name;toast('Food saved')}
+if(a=='gadd'){const t=val('n_gt'),d=val('n_gd'),file=$('#n_gf').files[0];if(!t||!d||!file)return toast('Add a title, date and photo.');b.disabled=true;try{const img=await shrink(file);await tx('readwrite',s=>s.put({id:uid(),t,d,img}));toast('Added to gallery');await pull()}catch(err){b.disabled=false;toast('That photo couldn’t be saved. Try a JPG or PNG.')}return}
+if(a=='gdel'){if(!sure(v))return;await tx('readwrite',s=>s.delete(v));return pull()}
+save();render()});
+document.addEventListener('click',e=>{if(e.target.closest('[data-lk=forgot]')&&$('#lk_msg').dataset.sure)indexedDB.deleteDatabase('ascend-gallery')},true);
+document.addEventListener('change',e=>{const{id,value}=e.target;if(id=='n_md')md=value||today();else if(id=='n_mt')mt=value;else if(id=='n_fd')fd=value||today();else if(id=='n_ff')fn=value;else if(id=='n_fg'){o().kgoal=+value||2000;save()}else return;render()});
+pull();render();
+})();
+</script>
+<script>
 navigator.storage?.persist?.().catch(()=>{});
 const tc=()=>document.querySelector('meta[name=theme-color]').content=document.documentElement.dataset.t=='light'?'#f6f6f8':'#0b0b0f';
 new MutationObserver(tc).observe(document.documentElement,{attributes:true,attributeFilter:['data-t']});tc();
